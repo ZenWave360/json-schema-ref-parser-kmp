@@ -8,6 +8,7 @@ import io.zenwave360.jsonrefparser.model.MissingRefException
 import io.zenwave360.jsonrefparser.platform.CapabilityUnavailableException
 import io.zenwave360.jsonrefparser.platform.RefParserPlatform
 import io.zenwave360.jsonrefparser.model.OnCircular
+import io.zenwave360.jsonrefparser.model.RefSiblingPrecedence
 import io.zenwave360.jsonrefparser.model.OnMissing
 import io.zenwave360.jsonrefparser.model.OriginalAllOf
 import io.zenwave360.jsonrefparser.model.RefParserOptions
@@ -159,7 +160,7 @@ private suspend fun resolveRef(
             OnCircular.SKIP -> refMap
             OnCircular.RESOLVE -> {
                 val cached = ctx.resolvedObjects[targetKey]
-                if (cached != null) mergeSiblings(refMap, cached) else refMap
+                if (cached != null) mergeSiblings(refMap, cached, ctx.options.refSiblingPrecedence) else refMap
             }
         }
     }
@@ -192,7 +193,7 @@ private suspend fun resolveRef(
     // Check same-instance cache
     if (targetKey in ctx.resolvedObjects) {
         val cached = ctx.resolvedObjects[targetKey]
-        val replaced = mergeSiblings(refMap, cached)
+        val replaced = mergeSiblings(refMap, cached, ctx.options.refSiblingPrecedence)
         ctx.resolvedRefEntries.add(
             ResolvedRef(
                 refString = refString,
@@ -224,7 +225,7 @@ private suspend fun resolveRef(
     ctx.resolvedObjects[targetKey] = fullyResolved
 
     // Record the resolved ref for ParsedDocument.resolvedRefs
-    val replaced = mergeSiblings(refMap, fullyResolved)
+    val replaced = mergeSiblings(refMap, fullyResolved, ctx.options.refSiblingPrecedence)
     ctx.resolvedRefEntries.add(
         ResolvedRef(
             refString = refString,
@@ -241,16 +242,27 @@ private suspend fun resolveRef(
 
 /**
  * When a $ref map has sibling keys, merge them with the resolved object.
- * Resolved wins on key conflict.  If there are no siblings, return [resolved] as-is
+ * Key order is always siblings first, then target keys not already present.
+ * On key conflict, [precedence] decides the value: [RefSiblingPrecedence.TARGET_WINS] keeps the
+ * target's value, [RefSiblingPrecedence.SIBLINGS_WIN] keeps the sibling's.
+ * If there are no siblings, return [resolved] as-is
  * (same object reference, which is what the same-instance guarantee relies on).
  */
 @Suppress("UNCHECKED_CAST")
-private fun mergeSiblings(refMap: Map<String, Any?>, resolved: Any?): Any? {
+private fun mergeSiblings(
+    refMap: Map<String, Any?>,
+    resolved: Any?,
+    precedence: RefSiblingPrecedence,
+): Any? {
     val siblings = refMap.filterKeys { it != "\$ref" }
     if (siblings.isEmpty()) return resolved
     val merged = linkedMapOf<String, Any?>()
     merged.putAll(siblings)
-    if (resolved is Map<*, *>) merged.putAll(resolved as Map<String, Any?>)
+    if (resolved is Map<*, *>) {
+        for ((k, v) in resolved as Map<String, Any?>) {
+            if (precedence == RefSiblingPrecedence.TARGET_WINS || !merged.containsKey(k)) merged[k] = v
+        }
+    }
     return merged
 }
 

@@ -174,6 +174,24 @@ val doc = RefParser(
 println(doc.hasCircularRefs) // true
 ```
 
+### `$ref` sibling precedence
+
+When a `$ref` has sibling keys (e.g. `description` next to `$ref`), the merged node always lists siblings first, then the target keys not already present. On a key conflict, `refSiblingPrecedence` decides the value:
+
+| Value | Behavior |
+| --- | --- |
+| `RefSiblingPrecedence.TARGET_WINS` (default) | the resolved target's value wins |
+| `RefSiblingPrecedence.SIBLINGS_WIN` | the sibling's value wins, as in `@apidevtools/json-schema-ref-parser` and OpenAPI 3.1 |
+
+```kotlin
+val doc = RefParser(
+    uri = "path/to/schema.yml",
+    options = RefParserOptions(refSiblingPrecedence = RefSiblingPrecedence.SIBLINGS_WIN),
+).dereference().getParsedDocument()
+```
+
+Java: `new RefParserOptions(OnCircular.RESOLVE, OnMissing.FAIL, RefSiblingPrecedence.SIBLINGS_WIN)`, or `new $RefParserOptions().withRefSiblingPrecedence(SIBLINGS_WIN)` in the `$Ref` compatibility API. The Node.js facade does not expose parser options. Nodes without siblings are still the same instance as the target.
+
 ### Missing references
 
 ```kotlin

@@ -4,6 +4,10 @@ This project keeps detailed release notes in the [release-notes](release-notes/)
 
 Use this file as an index for finding the changes included in each published version.
 
+## Unreleased
+
+- Added `refSiblingPrecedence` option (`TARGET_WINS` default, `SIBLINGS_WIN` like `@apidevtools/json-schema-ref-parser`) for `$ref` siblings on key conflict.
+
 ## Releases
 
 - [0.9.24](release-notes/release-notes.v0.9.24.md) - 2026-09-17
