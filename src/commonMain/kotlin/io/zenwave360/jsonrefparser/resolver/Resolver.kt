@@ -247,6 +247,8 @@ private suspend fun resolveRef(
  * Key order is always siblings first, then target keys not already present.
  * On key conflict, [precedence] decides the value: [RefSiblingPrecedence.TARGET_WINS] keeps the
  * target's value, [RefSiblingPrecedence.SIBLINGS_WIN] keeps the sibling's.
+ * If [resolved] is not a map (scalar, list, null), siblings are ignored and [resolved] is returned
+ * (as @apidevtools/json-schema-ref-parser does).
  * If there are no siblings, return [resolved] as-is
  * (same object reference, which is what the same-instance guarantee relies on).
  */
@@ -257,13 +259,11 @@ private fun mergeSiblings(
     precedence: RefSiblingPrecedence,
 ): Any? {
     val siblings = refMap.filterKeys { it != "\$ref" }
-    if (siblings.isEmpty()) return resolved
+    if (siblings.isEmpty() || resolved !is Map<*, *>) return resolved
     val merged = linkedMapOf<String, Any?>()
     merged.putAll(siblings)
-    if (resolved is Map<*, *>) {
-        for ((k, v) in resolved as Map<String, Any?>) {
-            if (precedence == RefSiblingPrecedence.TARGET_WINS || !merged.containsKey(k)) merged[k] = v
-        }
+    for ((k, v) in resolved as Map<String, Any?>) {
+        if (precedence == RefSiblingPrecedence.TARGET_WINS || !merged.containsKey(k)) merged[k] = v
     }
     return merged
 }

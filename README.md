@@ -190,7 +190,7 @@ val doc = RefParser(
 ).dereference().getParsedDocument()
 ```
 
-Java: `new RefParserOptions(OnCircular.RESOLVE, OnMissing.FAIL, RefSiblingPrecedence.SIBLINGS_WIN)`, or `new $RefParserOptions().withRefSiblingPrecedence(SIBLINGS_WIN)` in the `$Ref` compatibility API. The Node.js facade does not expose parser options. Nodes without siblings are still the same instance as the target.
+Java: `new RefParserOptions(OnCircular.RESOLVE, OnMissing.FAIL, RefSiblingPrecedence.SIBLINGS_WIN)`, or `new $RefParserOptions().withRefSiblingPrecedence(SIBLINGS_WIN)` in the `$Ref` compatibility API. The Node.js facade does not expose parser options. Nodes without siblings are still the same instance as the target. If the target is not a map (string, number, list, null), siblings are ignored and the target value is returned, as in `@apidevtools/json-schema-ref-parser`. For cyclic refs with siblings the merged copy is shallow, taken when the cycle is hit.
 
 ### Missing references
 

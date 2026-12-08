@@ -96,3 +96,16 @@ class CircularWalkOrderTest {
         assertFalse(hasRef(node))
     }
 }
+
+class NonMapTargetSiblingsTest {
+    @Test
+    fun nonMapTargetsIgnoreSiblings() = runTest {
+        val text = "definitions:\n  S: hello\n  L: [1, 2]\n  N: 5\none:\n  \$ref: '#/definitions/S'\n  description: x\ntwo:\n  \$ref: '#/definitions/L'\n  title: y\nthree:\n  \$ref: '#/definitions/N'\n  title: y\n"
+        for (p in RefSiblingPrecedence.entries) {
+            val s = RefParser.fromText(text, options = RefParserOptions(refSiblingPrecedence = p)).dereference().getParsedDocument().schema
+            assertEquals("hello", s["one"])
+            assertEquals("[1, 2]", s["two"].toString())
+            assertEquals("5", s["three"].toString())
+        }
+    }
+}
