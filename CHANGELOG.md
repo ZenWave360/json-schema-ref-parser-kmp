@@ -17,6 +17,7 @@ Use this file as an index for finding the changes included in each published ver
 - Fixed `RefParser.withAuthentication` and constructor `auth` not reaching the HTTP loaders (new `AuthenticatedLoader`; `HttpLoader`/`FetchLoader` implement it).
 - Added `HttpLoader` proxy support (`HttpProxy`, explicit or from `HTTP(S)_PROXY`/`NO_PROXY`, with credentials) and `FetchLoader(auth, dispatcher)` for a Node undici dispatcher.
 - Added typed `HttpStatusException(status, statusText, url)` for HTTP errors on JVM and JS (JVM 404 stays a `FileNotFoundException` with it as cause).
+- JS facade: `options` argument on `dereferenceSchema`/`dereferenceSchemaText`/`dereferenceSchemaValue` exposing `onCircular`, `onMissing`, `refSiblingPrecedence`, `mergeAllOf`, `baseUri`, `auth`, `dispatcher`. Fixed stack overflow when exporting circular documents to JS.
 
 ## Releases
 

@@ -129,9 +129,26 @@ dependencies {
 The Node.js API is available from the JS target exports:
 
 - `parseSchemaText(input, baseUri?)`
-- `dereferenceSchema(uri, mergeAllOf?)`
-- `dereferenceSchemaText(input, baseUri?, mergeAllOf?)`
-- `dereferenceSchemaValue(value, baseUri?, mergeAllOf?)` - plain JS object/array in, no text serialization
+- `dereferenceSchema(uri, mergeAllOf?, options?)`
+- `dereferenceSchemaText(input, baseUri?, mergeAllOf?, options?)`
+- `dereferenceSchemaValue(value, baseUri?, mergeAllOf?, options?)` - plain JS object/array in, no text serialization
+- `workingDirectoryUri()` - cwd as `file:///.../` for use as `baseUri`
+
+`options` (all optional; typed `any` in the generated `.d.ts`):
+
+```js
+{
+  onCircular: "resolve" | "skip" | "fail",          // default "resolve"
+  onMissing: "fail" | "skip",                       // default "fail"
+  refSiblingPrecedence: "targetWins" | "siblingsWin", // default "targetWins"
+  mergeAllOf: boolean,                              // overrides the positional flag
+  baseUri: string,                                  // overrides the positional baseUri
+  auth: [{ key, value, type: "header" | "query", urlPattern: "regex", urlPatterns: ["regex"] }],
+  dispatcher: any,                                  // undici dispatcher (e.g. ProxyAgent) for http(s) loads, Node only
+}
+```
+
+Invalid enum values reject the promise. Circular documents are returned as cyclic JS objects (shared instances), as `@apidevtools/json-schema-ref-parser` does.
 
 The npm package name is `@zenwave360/json-schema-ref-parser-kmp`. npm publishing is not enabled yet, so this repository currently publishes Maven Central artifacts only.
 
@@ -209,7 +226,7 @@ val doc = RefParser(
 ).dereference().getParsedDocument()
 ```
 
-Java: `new RefParserOptions(OnCircular.RESOLVE, OnMissing.FAIL, RefSiblingPrecedence.SIBLINGS_WIN)`, or `new $RefParserOptions().withRefSiblingPrecedence(SIBLINGS_WIN)` in the `$Ref` compatibility API. The Node.js facade does not expose parser options. Nodes without siblings are still the same instance as the target. If the target is not a map (string, number, list, null), siblings are ignored and the target value is returned, as in `@apidevtools/json-schema-ref-parser`. For cyclic refs with siblings the merged copy is shallow, taken when the cycle is hit.
+Java: `new RefParserOptions(OnCircular.RESOLVE, OnMissing.FAIL, RefSiblingPrecedence.SIBLINGS_WIN)`, or `new $RefParserOptions().withRefSiblingPrecedence(SIBLINGS_WIN)` in the `$Ref` compatibility API. Nodes without siblings are still the same instance as the target. If the target is not a map (string, number, list, null), siblings are ignored and the target value is returned, as in `@apidevtools/json-schema-ref-parser`. For cyclic refs with siblings the merged copy is shallow, taken when the cycle is hit.
 
 ### Missing references
 
