@@ -8,6 +8,7 @@ import {
     dereferenceSchema,
     dereferenceSchemaText,
     dereferenceSchemaValue,
+    workingDirectoryUri,
     refParserPlatform,
 } from '@zenwave360/json-schema-ref-parser-kmp';
 
@@ -101,5 +102,9 @@ properties:
         assert.equal(document.schema.items[0].type, 'string');
         assert.deepEqual(document.schema.items.slice(1), ['x', true, null]);
         assert.deepEqual(input.items[0], { $ref: '#/definitions/A' });
+    });
+
+    it('exposes the cwd as a file URI base', () => {
+        assert.equal(workingDirectoryUri(), pathToFileURL(process.cwd()).href.replace(/\/?$/, '/'));
     });
 });

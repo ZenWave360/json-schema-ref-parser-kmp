@@ -161,6 +161,14 @@ val doc = RefParser.fromValue(mapOf("a" to mapOf("type" to "string"), "b" to map
     .getParsedDocument()
 ```
 
+### Base URI and the working directory
+
+When no base URI is given, `fromText`/`fromValue` use `memory://anonymous`, so relative `$ref`s do not resolve to the filesystem. To resolve them against the current working directory (as `@apidevtools/json-schema-ref-parser` does), pass `RefParserPlatform.workingDirectoryUri()` (JVM `user.dir`, Node `process.cwd()`, always `file:///.../` with trailing slash; throws `CapabilityUnavailableException` in browsers). JS: `workingDirectoryUri()`. The default stays `memory://anonymous`: changing it would silently make existing in-memory documents hit the filesystem.
+
+```kotlin
+RefParser.fromText(yaml, baseUri = RefParserPlatform.workingDirectoryUri())
+```
+
 ### Merge `allOf`
 
 After dereferencing, merges every `allOf` array into its parent object, combining fields such as `properties` and `required`.

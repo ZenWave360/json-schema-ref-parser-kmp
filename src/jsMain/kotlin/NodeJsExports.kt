@@ -44,6 +44,11 @@ fun refParserPlatform(): Any? {
     return result
 }
 
+/** The cwd as a `file:///.../` URI, usable as `baseUri`. Throws in browsers. */
+@OptIn(ExperimentalJsExport::class)
+@JsExport
+fun workingDirectoryUri(): String = RefParserPlatform.workingDirectoryUri()
+
 @OptIn(ExperimentalJsExport::class, DelicateCoroutinesApi::class)
 @JsExport
 fun dereferenceSchema(uri: String, mergeAllOf: Boolean = false): Promise<Any?> = GlobalScope.promise {

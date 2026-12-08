@@ -13,6 +13,7 @@ Use this file as an index for finding the changes included in each published ver
 
 - Added `RefParser.fromValue`, `JavaRefParser.fromValue` and JS `dereferenceSchemaValue` to dereference already-parsed Map/List values (deep-copied, input not mutated) with an optional base URI.
 
+- Added `RefParserPlatform.workingDirectoryUri()` (JS `workingDirectoryUri()`) to default the base URI to the cwd. Default base URI remains `memory://anonymous`.
 
 ## Releases
 
