@@ -7,6 +7,8 @@ Use this file as an index for finding the changes included in each published ver
 ## Unreleased
 
 - Added `refSiblingPrecedence` option (`TARGET_WINS` default, `SIBLINGS_WIN` like `@apidevtools/json-schema-ref-parser`) for `$ref` siblings on key conflict.
+- Fixed circular `$ref`s left unresolved under `OnCircular.RESOLVE` depending on walk order: targets are registered before descent, so cycles point to the same (eventually complete) instance.
+
 
 ## Releases
 

@@ -110,16 +110,18 @@ internal suspend fun resolveValue(
 
             value is MutableMap<*, *> -> {
                 val map = value as MutableMap<String, Any?>
+                // Register before descending so cycles reach this same (eventually complete) instance
+                ctx.resolvedObjects[nodeKey] = map
                 for ((k, v) in map.entries.toList()) {
                     val resolved = resolveValue(v, fileUri, "$pointer/${escapeToken(k)}", ctx)
                     if (resolved !== v) map[k] = resolved
                 }
-                ctx.resolvedObjects[nodeKey] = map
                 map
             }
 
             value is MutableList<*> -> {
                 val list = value as MutableList<Any?>
+                ctx.resolvedObjects[nodeKey] = list
                 for (i in list.indices) {
                     val resolved = resolveValue(list[i], fileUri, "$pointer/$i", ctx)
                     if (resolved !== list[i]) list[i] = resolved
