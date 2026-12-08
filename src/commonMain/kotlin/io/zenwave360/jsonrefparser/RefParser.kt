@@ -14,6 +14,8 @@ import io.zenwave360.jsonrefparser.platform.RefParserPlatform
 import io.zenwave360.jsonrefparser.resolver.ResolvingContext
 import io.zenwave360.jsonrefparser.resolver.mergeAllOf
 import io.zenwave360.jsonrefparser.resolver.resolveDocument
+import kotlin.jvm.JvmOverloads
+import kotlin.jvm.JvmStatic
 
 /**
  * Entry point for parsing, dereferencing, and merging JSON Schema documents.
@@ -51,27 +53,38 @@ class RefParser(
     internal var rawRoot: Any? = null
         private set
 
+    /** Already-parsed input supplied through [fromValue]; copied on [parse]. */
+    private var initialValue: InitialValue? = null
+    private var parsed: Boolean = false
+
+    private class InitialValue(val value: Any?)
+
     // -----------------------------------------------------------------------
     // Builder-style configuration
     // -----------------------------------------------------------------------
 
-    fun withOptions(options: RefParserOptions): RefParser =
-        RefParser(uri, options, auth, loaders)
+    private fun derive(
+        options: RefParserOptions = this.options,
+        auth: List<AuthenticationValue> = this.auth,
+        loaders: List<DocumentLoader> = this.loaders,
+    ): RefParser = RefParser(uri, options, auth, loaders).also { it.initialValue = initialValue }
+
+    fun withOptions(options: RefParserOptions): RefParser = derive(options = options)
 
     fun withAuthentication(vararg auth: AuthenticationValue): RefParser =
-        RefParser(uri, options, this.auth + auth.toList(), loaders)
+        derive(auth = this.auth + auth.toList())
 
     fun withLoaders(vararg loaders: DocumentLoader): RefParser =
-        RefParser(uri, options, auth, loaders.toList())
+        derive(loaders = loaders.toList())
 
     fun withLoaders(loaders: List<DocumentLoader>): RefParser =
-        RefParser(uri, options, auth, loaders)
+        derive(loaders = loaders)
 
     fun withDefaultLoaders(vararg loaders: DocumentLoader): RefParser =
-        RefParser(uri, options, auth, mergeDefaultLoaders(loaders.toList()))
+        derive(loaders = mergeDefaultLoaders(loaders.toList()))
 
     fun withDefaultLoaders(loaders: List<DocumentLoader>): RefParser =
-        RefParser(uri, options, auth, mergeDefaultLoaders(loaders))
+        derive(loaders = mergeDefaultLoaders(loaders))
 
     // -----------------------------------------------------------------------
     // Pipeline steps
@@ -81,6 +94,16 @@ class RefParser(
      * Load and parse the root document.  Must be called before [dereference].
      */
     suspend fun parse(): RefParser {
+        initialValue?.let { initial ->
+            val root = copyValue(initial.value)
+            @Suppress("UNCHECKED_CAST")
+            schema = (root as? MutableMap<String, Any?>) ?: linkedMapOf()
+            locations = mutableMapOf()
+            documentLocations = mutableMapOf(normalizedUri to mutableMapOf())
+            rawRoot = root
+            parsed = true
+            return this
+        }
         val loader = loaders.firstOrNull { it.canLoad(normalizedUri) }
             ?: throw RefParserPlatform.unavailableFor(normalizedUri)
                 ?: IllegalStateException("No loader available for URI: $normalizedUri")
@@ -90,6 +113,7 @@ class RefParser(
         locations = raw.locations
         documentLocations = mutableMapOf(raw.uri to raw.locations.toMutableMap())
         rawRoot = raw.root
+        parsed = true
         return this
     }
 
@@ -98,7 +122,7 @@ class RefParser(
      * Calls [parse] implicitly if not already called.
      */
     suspend fun dereference(): RefParser {
-        if (schema.isEmpty() && locations.isEmpty()) parse()
+        if (!parsed) parse()
         val ctx = ResolvingContext(options, loaders, auth, locations)
         val raw = io.zenwave360.jsonrefparser.parser.RawDocument(normalizedUri, schema, schema, locations)
         schema = resolveDocument(raw, ctx)
@@ -158,6 +182,41 @@ class RefParser(
             val memLoader = InMemoryLoader(baseUri, text)
             val resolvedLoaders = loaders ?: defaultLoaders(auth)
             return RefParser(baseUri, options, auth, listOf(memLoader) + resolvedLoaders)
+        }
+
+        /**
+         * Build a [RefParser] from an already-parsed value, without serializing it to text.
+         *
+         * [value] follows the map contract: `Map<String, Any?>`, `List<Any?>` and primitives
+         * (String, Number, Boolean, null). Other values are kept as-is. The input is **deep-copied**
+         * on [parse]/[dereference] and never mutated; the input must be acyclic. The result has no
+         * source locations. Relative `$ref` values are resolved against [baseUri].
+         *
+         * @param baseUri Base URI for relative-ref resolution. Defaults to `memory://anonymous`.
+         */
+        @JvmStatic
+        @JvmOverloads
+        fun fromValue(
+            value: Any?,
+            baseUri: String = "memory://anonymous",
+            options: RefParserOptions = RefParserOptions(),
+            auth: List<AuthenticationValue> = emptyList(),
+            loaders: List<DocumentLoader>? = null,
+        ): RefParser {
+            val resolvedLoaders = loaders ?: defaultLoaders(auth)
+            return RefParser(baseUri, options, auth, resolvedLoaders).also { it.initialValue = InitialValue(value) }
+        }
+
+        /** Deep copy of a map-contract value into mutable maps and lists. */
+        @Suppress("UNCHECKED_CAST")
+        internal fun copyValue(value: Any?): Any? = when (value) {
+            is Map<*, *> -> {
+                val copy = linkedMapOf<String, Any?>()
+                for ((k, v) in value) copy[k.toString()] = copyValue(v)
+                copy
+            }
+            is Collection<*> -> value.mapTo(mutableListOf<Any?>()) { copyValue(it) }
+            else -> value
         }
 
         /**

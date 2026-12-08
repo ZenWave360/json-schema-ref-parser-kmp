@@ -11,6 +11,8 @@ Use this file as an index for finding the changes included in each published ver
 
 - `$ref` to a non-map target (scalar, list) with siblings now returns the target value; siblings are ignored (as `@apidevtools/json-schema-ref-parser`).
 
+- Added `RefParser.fromValue`, `JavaRefParser.fromValue` and JS `dereferenceSchemaValue` to dereference already-parsed Map/List values (deep-copied, input not mutated) with an optional base URI.
+
 
 ## Releases
 

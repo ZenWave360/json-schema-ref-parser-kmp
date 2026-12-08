@@ -68,6 +68,43 @@ fun dereferenceSchemaText(
     exportParsedDocument(parser.getParsedDocument())
 }
 
+/**
+ * Dereference an already-parsed plain JS value (object, array, primitives) without serializing it.
+ * The input is deep-copied and never mutated. Relative refs resolve against [baseUri].
+ */
+@OptIn(ExperimentalJsExport::class, DelicateCoroutinesApi::class)
+@JsExport
+fun dereferenceSchemaValue(
+    value: dynamic,
+    baseUri: String = "memory://anonymous",
+    mergeAllOf: Boolean = false,
+): Promise<Any?> = GlobalScope.promise {
+    val parser = RefParser.fromValue(jsToKotlin(value), baseUri).dereference()
+    if (mergeAllOf) {
+        parser.mergeAllOf()
+    }
+    exportParsedDocument(parser.getParsedDocument())
+}
+
+private fun jsToKotlin(value: dynamic): Any? {
+    if (value == null || value == undefined) return null
+    return when (jsTypeOf(value)) {
+        "string", "number", "boolean" -> value
+        "object" -> if (js("Array.isArray(value)") as Boolean) {
+            val list = mutableListOf<Any?>()
+            val n = value.length as Int
+            for (i in 0 until n) list.add(jsToKotlin(value[i]))
+            list
+        } else {
+            val map = linkedMapOf<String, Any?>()
+            val keys = js("Object.keys(value)").unsafeCast<Array<String>>()
+            for (k in keys) map[k] = jsToKotlin(value[k])
+            map
+        }
+        else -> null
+    }
+}
+
 private fun exportParsedDocument(document: ParsedDocument): Any? {
     val result = js("{}")
     result.root = convertToPlain(document.root)

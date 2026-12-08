@@ -77,5 +77,11 @@ class JavaRefParser internal constructor(
         @JvmOverloads
         fun fromText(text: String, baseUri: String = "memory://anonymous"): JavaRefParser =
             JavaRefParser(RefParser.fromText(text, baseUri))
+
+        /** From an already-parsed Map/List value (deep-copied, input not mutated). See [RefParser.fromValue]. */
+        @JvmStatic
+        @JvmOverloads
+        fun fromValue(value: Any?, baseUri: String = "memory://anonymous"): JavaRefParser =
+            JavaRefParser(RefParser.fromValue(value, baseUri))
     }
 }

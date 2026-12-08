@@ -131,6 +131,7 @@ The Node.js API is available from the JS target exports:
 - `parseSchemaText(input, baseUri?)`
 - `dereferenceSchema(uri, mergeAllOf?)`
 - `dereferenceSchemaText(input, baseUri?, mergeAllOf?)`
+- `dereferenceSchemaValue(value, baseUri?, mergeAllOf?)` - plain JS object/array in, no text serialization
 
 The npm package name is `@zenwave360/json-schema-ref-parser-kmp`. npm publishing is not enabled yet, so this repository currently publishes Maven Central artifacts only.
 
@@ -146,6 +147,16 @@ Resolves all `$ref` pointers and replaces them inline, including references to e
 
 ```kotlin
 val doc = RefParser("path/to/schema.yml")
+    .dereference()
+    .getParsedDocument()
+```
+
+### Dereference an already-parsed value
+
+`RefParser.fromValue(value, baseUri)` (Java: `JavaRefParser.fromValue(value[, baseUri])`; JS: `dereferenceSchemaValue`) dereferences a parsed `Map<String, Any?>` / `List<Any?>` / primitives without serializing to text. The input is **deep-copied** and never mutated (it must be acyclic). Results have no source locations. Relative `$ref`s resolve against `baseUri` (default `memory://anonymous`).
+
+```kotlin
+val doc = RefParser.fromValue(mapOf("a" to mapOf("type" to "string"), "b" to mapOf("\$ref" to "#/a")))
     .dereference()
     .getParsedDocument()
 ```

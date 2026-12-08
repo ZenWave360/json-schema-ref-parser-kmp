@@ -7,6 +7,7 @@ import {
     parseSchemaText,
     dereferenceSchema,
     dereferenceSchemaText,
+    dereferenceSchemaValue,
     refParserPlatform,
 } from '@zenwave360/json-schema-ref-parser-kmp';
 
@@ -88,5 +89,17 @@ properties:
 
         assert.equal(platform.name, 'node');
         assert.deepEqual([...platform.capabilities].sort(), ['jsonrefparser.filesystem', 'jsonrefparser.http']);
+    });
+
+    it('dereferences a plain JS object without mutating the input', async () => {
+        const input = {
+            definitions: { A: { type: 'string' } },
+            items: [{ $ref: '#/definitions/A' }, 'x', true, null],
+        };
+        const document = await dereferenceSchemaValue(input);
+
+        assert.equal(document.schema.items[0].type, 'string');
+        assert.deepEqual(document.schema.items.slice(1), ['x', true, null]);
+        assert.deepEqual(input.items[0], { $ref: '#/definitions/A' });
     });
 });
