@@ -14,6 +14,9 @@ Use this file as an index for finding the changes included in each published ver
 - Added `RefParser.fromValue`, `JavaRefParser.fromValue` and JS `dereferenceSchemaValue` to dereference already-parsed Map/List values (deep-copied, input not mutated) with an optional base URI.
 
 - Added `RefParserPlatform.workingDirectoryUri()` (JS `workingDirectoryUri()`) to default the base URI to the cwd. Default base URI remains `memory://anonymous`.
+- Fixed `RefParser.withAuthentication` and constructor `auth` not reaching the HTTP loaders (new `AuthenticatedLoader`; `HttpLoader`/`FetchLoader` implement it).
+- Added `HttpLoader` proxy support (`HttpProxy`, explicit or from `HTTP(S)_PROXY`/`NO_PROXY`, with credentials) and `FetchLoader(auth, dispatcher)` for a Node undici dispatcher.
+- Added typed `HttpStatusException(status, statusText, url)` for HTTP errors on JVM and JS (JVM 404 stays a `FileNotFoundException` with it as cause).
 
 ## Releases
 

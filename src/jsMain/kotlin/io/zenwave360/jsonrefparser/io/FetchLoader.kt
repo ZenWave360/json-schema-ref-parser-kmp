@@ -14,10 +14,18 @@ private external fun nativeEncodeURIComponent(value: String): String
 /**
  * Loads schema documents over HTTP/HTTPS using the global `fetch` API, on Node.js and in browsers.
  * Supports [AuthenticationValue] header injection with URL matching.
+ *
+ * [dispatcher] (Node.js only) is passed to `fetch` as `init.dispatcher`; use it to set a proxy, e.g. an
+ * `undici` `ProxyAgent`. Node's global `fetch` does not read `HTTPS_PROXY` unless Node 24+ runs with
+ * `NODE_USE_ENV_PROXY=1`. Failures with a status >= 400 throw [HttpStatusException].
  */
 class FetchLoader(
     private val auth: List<AuthenticationValue> = emptyList(),
-) : DocumentLoader {
+    private val dispatcher: dynamic = null,
+) : AuthenticatedLoader {
+
+    override fun withAuthentication(extra: List<AuthenticationValue>): FetchLoader =
+        FetchLoader(auth + extra, dispatcher)
 
     override fun canLoad(uri: String): Boolean =
         uri.startsWith("http://") || uri.startsWith("https://")
@@ -36,10 +44,12 @@ class FetchLoader(
 
         val init: dynamic = js("{}")
         init["headers"] = headers
+        // Node only: an undici dispatcher (e.g. `new ProxyAgent(url)`) routes the request through a proxy
+        if (dispatcher != null && dispatcher != undefined) init["dispatcher"] = dispatcher
 
         val response = nativeFetch(requestUri, init).await()
         val status = response.status as Int
-        if (status >= 400) throw RuntimeException("HTTP $status loading: $requestUri")
+        if (status >= 400) throw HttpStatusException(status, (response.statusText as String?) ?: "", requestUri)
 
         return (response.text() as kotlin.js.Promise<String>).await()
     }

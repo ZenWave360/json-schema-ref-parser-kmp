@@ -141,3 +141,60 @@ class JsRuntimeTest {
         assertTrue(doc.schema.containsKey("properties"))
     }
 }
+
+class JsFetchLoaderTest {
+    private suspend fun withFetchStub(status: Int, statusText: String, block: suspend (captured: dynamic) -> Unit) {
+        val captured: dynamic = js("{}")
+        val g: dynamic = js("globalThis")
+        val original = g.fetch
+        g.fetch = { url: String, init: dynamic ->
+            captured.url = url
+            captured.init = init
+            val response: dynamic = js("{}")
+            response.status = status
+            response.statusText = statusText
+            response.text = { kotlin.js.Promise.resolve<String>("a: 1") }
+            kotlin.js.Promise.resolve<dynamic>(response)
+        }
+        try {
+            block(captured)
+        } finally {
+            g.fetch = original
+        }
+    }
+
+    @Test
+    fun withAuthenticationAndDispatcherReachFetch() = runTest {
+        val dispatcher: dynamic = js("({ marker: 'proxy-agent' })")
+        withFetchStub(200, "OK") { captured ->
+            val parser = RefParser("http://example.com/root.yml")
+                .withLoaders(FetchLoader(dispatcher = dispatcher))
+                .withAuthentication(io.zenwave360.jsonrefparser.model.AuthenticationValue("Authorization", "Bearer t"))
+            parser.dereference()
+            assertEquals("Bearer t", captured.init.headers["Authorization"])
+            assertEquals("proxy-agent", captured.init.dispatcher.marker)
+        }
+    }
+
+    @Test
+    fun defaultLoadersGetAuthentication() = runTest {
+        withFetchStub(200, "OK") { captured ->
+            RefParser("http://example.com/root.yml")
+                .withAuthentication(io.zenwave360.jsonrefparser.model.AuthenticationValue("X-Key", "k"))
+                .dereference()
+            assertEquals("k", captured.init.headers["X-Key"])
+        }
+    }
+
+    @Test
+    fun statusErrorsAreTyped() = runTest {
+        withFetchStub(403, "Forbidden") { _ ->
+            val e = kotlin.test.assertFailsWith<io.zenwave360.jsonrefparser.io.HttpStatusException> {
+                FetchLoader().load("http://example.com/x.yml")
+            }
+            assertEquals(403, e.status)
+            assertEquals("Forbidden", e.statusText)
+            assertEquals("http://example.com/x.yml", e.url)
+        }
+    }
+}

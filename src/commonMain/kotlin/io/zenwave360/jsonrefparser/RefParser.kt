@@ -1,5 +1,6 @@
 package io.zenwave360.jsonrefparser
 
+import io.zenwave360.jsonrefparser.io.AuthenticatedLoader
 import io.zenwave360.jsonrefparser.io.DocumentLoader
 import io.zenwave360.jsonrefparser.io.InMemoryLoader
 import io.zenwave360.jsonrefparser.io.defaultLoaders
@@ -38,7 +39,7 @@ class RefParser(
     val uri: String,
     private val options: RefParserOptions = RefParserOptions(),
     private val auth: List<AuthenticationValue> = emptyList(),
-    private val loaders: List<DocumentLoader> = defaultLoaders(),
+    private val loaders: List<DocumentLoader> = defaultLoaders(auth),
 ) {
     private val normalizedUri: String = normalizeUri(uri)
 
@@ -72,7 +73,10 @@ class RefParser(
     fun withOptions(options: RefParserOptions): RefParser = derive(options = options)
 
     fun withAuthentication(vararg auth: AuthenticationValue): RefParser =
-        derive(auth = this.auth + auth.toList())
+        derive(
+            auth = this.auth + auth.toList(),
+            loaders = loaders.map { if (it is AuthenticatedLoader) it.withAuthentication(auth.toList()) else it },
+        )
 
     fun withLoaders(vararg loaders: DocumentLoader): RefParser =
         derive(loaders = loaders.toList())
