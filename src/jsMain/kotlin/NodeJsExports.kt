@@ -61,14 +61,28 @@ fun refParserPlatform(): Any? {
  */
 @OptIn(ExperimentalJsExport::class, DelicateCoroutinesApi::class)
 @JsExport
-fun dereferenceSchema(uri: String, mergeAllOf: Boolean = false, options: dynamic = null): Promise<Any?> = GlobalScope.promise {
+@JsName("dereferenceSchema")
+fun dereferenceSchemaWithOptions(uri: String, mergeAllOf: Boolean = false, options: dynamic = null): Promise<Any?> = GlobalScope.promise {
     runPipeline(configure(RefParser(uri), options), mergeAllOf, options)
 }
 
-/** Dereference YAML/JSON [input]. Relative refs resolve against [baseUri]; see [dereferenceSchema] for [options]. */
+/** 0.9.24 Kotlin signature, kept for Kotlin/JS binary compatibility; exported to JS as [dereferenceSchemaWithOptions]. */
+@OptIn(ExperimentalJsExport::class)
+@JsExport.Ignore
+fun dereferenceSchema(uri: String, mergeAllOf: Boolean = false): Promise<Any?> =
+    dereferenceSchemaWithOptions(uri, mergeAllOf, null)
+
+/** 0.9.24 Kotlin signature, kept for Kotlin/JS binary compatibility; exported to JS as [dereferenceSchemaTextWithOptions]. */
+@OptIn(ExperimentalJsExport::class)
+@JsExport.Ignore
+fun dereferenceSchemaText(input: String, baseUri: String = "memory://anonymous", mergeAllOf: Boolean = false): Promise<Any?> =
+    dereferenceSchemaTextWithOptions(input, baseUri, mergeAllOf, null)
+
+/** Dereference YAML/JSON [input]. Relative refs resolve against [baseUri]; see [dereferenceSchemaWithOptions] for [options]. */
 @OptIn(ExperimentalJsExport::class, DelicateCoroutinesApi::class)
 @JsExport
-fun dereferenceSchemaText(
+@JsName("dereferenceSchemaText")
+fun dereferenceSchemaTextWithOptions(
     input: String,
     baseUri: String = "memory://anonymous",
     mergeAllOf: Boolean = false,
