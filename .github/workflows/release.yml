@@ -35,7 +35,8 @@ jobs:
     uses: ZenWave360/release-workflows/.github/workflows/release-gradle.yml@main
     with:
       publish-git-releases: true
-      central-publications: jvm
+      # Root module + JVM + Kotlin/JS on Central (asyncapi-tools consumes -js). Native targets: add their publication names.
+      central-publications: kotlinMultiplatform|jvm|js
       # Match the Node runtime configured for Kotlin/JS tests in build.gradle.kts.
       node-version: "22.12.0"
       version: ${{ inputs.version }}
