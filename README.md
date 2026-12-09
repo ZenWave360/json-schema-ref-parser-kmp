@@ -129,8 +129,26 @@ dependencies {
 The Node.js API is available from the JS target exports:
 
 - `parseSchemaText(input, baseUri?)`
-- `dereferenceSchema(uri, mergeAllOf?)`
-- `dereferenceSchemaText(input, baseUri?, mergeAllOf?)`
+- `dereferenceSchema(uri, mergeAllOf?, options?)`
+- `dereferenceSchemaText(input, baseUri?, mergeAllOf?, options?)`
+- `dereferenceSchemaValue(value, baseUri?, mergeAllOf?, options?)` - plain JS object/array in, no text serialization
+- `workingDirectoryUri()` - cwd as `file:///.../` for use as `baseUri`
+
+`options` (all optional; typed `any` in the generated `.d.ts`):
+
+```js
+{
+  onCircular: "resolve" | "skip" | "fail",          // default "resolve"
+  onMissing: "fail" | "skip",                       // default "fail"
+  refSiblingPrecedence: "targetWins" | "siblingsWin", // default "targetWins"
+  mergeAllOf: boolean,                              // overrides the positional flag
+  baseUri: string,                                  // overrides the positional baseUri
+  auth: [{ key, value, type: "header" | "query", urlPattern: "regex", urlPatterns: ["regex"] }],
+  dispatcher: any,                                  // undici dispatcher (e.g. ProxyAgent) for http(s) loads, Node only
+}
+```
+
+Invalid enum values reject the promise. Circular documents are returned as cyclic JS objects (shared instances), as `@apidevtools/json-schema-ref-parser` does.
 
 The npm package name is `@zenwave360/json-schema-ref-parser-kmp`. npm publishing is not enabled yet, so this repository currently publishes Maven Central artifacts only.
 
@@ -148,6 +166,24 @@ Resolves all `$ref` pointers and replaces them inline, including references to e
 val doc = RefParser("path/to/schema.yml")
     .dereference()
     .getParsedDocument()
+```
+
+### Dereference an already-parsed value
+
+`RefParser.fromValue(value, baseUri)` (Java: `JavaRefParser.fromValue(value[, baseUri])`; JS: `dereferenceSchemaValue`) dereferences a parsed `Map<String, Any?>` / `List<Any?>` / primitives without serializing to text. The input is **deep-copied** and never mutated (it must be acyclic). Results have no source locations. Relative `$ref`s resolve against `baseUri` (default `memory://anonymous`).
+
+```kotlin
+val doc = RefParser.fromValue(mapOf("a" to mapOf("type" to "string"), "b" to mapOf("\$ref" to "#/a")))
+    .dereference()
+    .getParsedDocument()
+```
+
+### Base URI and the working directory
+
+When no base URI is given, `fromText`/`fromValue` use `memory://anonymous`, so relative `$ref`s do not resolve to the filesystem. To resolve them against the current working directory (as `@apidevtools/json-schema-ref-parser` does), pass `RefParserPlatform.workingDirectoryUri()` (JVM `user.dir`, Node `process.cwd()`, always `file:///.../` with trailing slash; throws `CapabilityUnavailableException` in browsers). JS: `workingDirectoryUri()`. The default stays `memory://anonymous`: changing it would silently make existing in-memory documents hit the filesystem.
+
+```kotlin
+RefParser.fromText(yaml, baseUri = RefParserPlatform.workingDirectoryUri())
 ```
 
 ### Merge `allOf`
@@ -174,6 +210,24 @@ val doc = RefParser(
 println(doc.hasCircularRefs) // true
 ```
 
+### `$ref` sibling precedence
+
+When a `$ref` has sibling keys (e.g. `description` next to `$ref`), the merged node always lists siblings first, then the target keys not already present. On a key conflict, `refSiblingPrecedence` decides the value:
+
+| Value | Behavior |
+| --- | --- |
+| `RefSiblingPrecedence.TARGET_WINS` (default) | the resolved target's value wins |
+| `RefSiblingPrecedence.SIBLINGS_WIN` | the sibling's value wins, as in `@apidevtools/json-schema-ref-parser` and OpenAPI 3.1 |
+
+```kotlin
+val doc = RefParser(
+    uri = "path/to/schema.yml",
+    options = RefParserOptions(refSiblingPrecedence = RefSiblingPrecedence.SIBLINGS_WIN),
+).dereference().getParsedDocument()
+```
+
+Java: `new RefParserOptions(OnCircular.RESOLVE, OnMissing.FAIL, RefSiblingPrecedence.SIBLINGS_WIN)`, or `new $RefParserOptions().withRefSiblingPrecedence(SIBLINGS_WIN)` in the `$Ref` compatibility API. Nodes without siblings are still the same instance as the target. If the target is not a map (string, number, list, null), siblings are ignored and the target value is returned, as in `@apidevtools/json-schema-ref-parser`. For cyclic refs with siblings the merged copy is shallow, taken when the cycle is hit.
+
 ### Missing references
 
 ```kotlin
@@ -197,6 +251,20 @@ val doc = RefParser(
     ),
 ).dereference().getParsedDocument()
 ```
+
+Credentials set through the constructor or `withAuthentication(...)` reach the HTTP loaders (`HttpLoader` on JVM, `FetchLoader` on JS), including loaders you pass to `withLoaders`/`withDefaultLoaders` (any `AuthenticatedLoader`). Header auth is matched per URL (`urlPatterns` regexes or `urlMatcher`).
+
+### HTTP errors
+
+HTTP loaders throw `HttpStatusException(status, statusText, url)` for status >= 400 (on the JVM a 404 is a `FileNotFoundException` whose `cause` is the `HttpStatusException`, as before). For a failed `$ref` it is the `cause` of `MissingRefException`. Network failures (connection refused, DNS) follow `onMissing` on JVM and JS alike.
+
+### HTTP proxy
+
+| Platform | Support |
+|----------|---------|
+| JVM | `HttpLoader(auth).withProxy(HttpProxy(host, port, username, password, noProxy))`; `HttpProxy.fromEnvironment(uri)` reads `HTTPS_PROXY`/`HTTP_PROXY`/`ALL_PROXY`/`NO_PROXY`; `HttpLoader(auth).withProxyFromEnvironment()` applies it per URL. Without these the JDK defaults apply (`-Dhttps.proxyHost` etc., not env vars). HTTPS tunnels with Basic proxy credentials need `-Djdk.http.auth.tunneling.disabledSchemes=""`. |
+| Node.js | `FetchLoader(auth).withDispatcher(dispatcher)` (JS facade: `options.dispatcher`) passes an `undici` dispatcher (e.g. `ProxyAgent`) as `fetch`'s `init.dispatcher`. Node 24+ also honors `HTTP(S)_PROXY`/`NO_PROXY` with `NODE_USE_ENV_PROXY=1`. No dependency on undici is added. |
+| Browser | Browser/network settings only. |
 
 ### Loader configuration
 
@@ -271,6 +339,15 @@ val yaml = """
 """.trimIndent()
 
 val doc = RefParser.fromText(yaml).dereference().getParsedDocument()
+```
+
+### Parsing text without `$ref` resolution
+
+`SchemaText.parse(text, uri?)` parses YAML/JSON synchronously into the map contract (`Map` with key order preserved, `List`, String, Long, Double, Boolean, null), on every platform, without resolving `$ref`. `SchemaText.parseDocument(text, uri?)` also returns source locations. Invalid text throws `SchemaParseException` (`uri`, 0-based `line`/`column` when known). Both are `@JvmStatic` for Java.
+
+```kotlin
+val root = SchemaText.parse("a: 1
+b: [x, y]") // {a=1, b=[x, y]}
 ```
 
 ### Java on the JVM
