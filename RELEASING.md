@@ -10,7 +10,10 @@ changing anything under `.github/workflows/`.
 ## Artifacts
 
 - Maven Central: `io.zenwave360.jsonrefparser:json-schema-ref-parser-kmp`,
-  `-jvm`, `-js`
+  `-jvm`, `-js` (`central-publications: kotlinMultiplatform|jvm|js` in
+  `release.yml`; a native target is added there by its publication name)
+- maven-releases: the same build, every publication, at
+  https://www.zenwave360.io/maven-releases/
 - npm (optional): `@zenwave360/json-schema-ref-parser-kmp`
 
 ## Release steps

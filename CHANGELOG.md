@@ -32,6 +32,7 @@ No breaking changes: the 0.9.24 public API (JVM binary API, Kotlin/JS API and th
 
 ## Releases
 
+- [0.9.25](release-notes/release-notes.v0.9.25.md) - unreleased
 - [0.9.24](release-notes/release-notes.v0.9.24.md) - 2026-09-17
 - [0.9.23](release-notes/release-notes.v0.9.23.md) - 2026-07-28
 - [0.9.22](release-notes/release-notes.v0.9.22.md) - 2026-07-16
