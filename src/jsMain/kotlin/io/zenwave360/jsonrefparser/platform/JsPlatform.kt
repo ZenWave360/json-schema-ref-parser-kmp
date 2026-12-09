@@ -47,3 +47,8 @@ internal suspend fun resolveNodeFs(preferBuiltinModule: Boolean): dynamic {
     val module: dynamic = (dynamicImport("node:fs") as Promise<dynamic>).await()
     return if (jsTypeOf(module.readFileSync) == "function") module else module.default
 }
+
+internal actual fun currentWorkingDirectoryUri(): String {
+    if (!isNodeRuntime()) throw CapabilityUnavailableException(RefParserPlatform.FILESYSTEM, currentPlatformName())
+    return directoryToFileUri(js("globalThis.process.cwd()") as String)
+}

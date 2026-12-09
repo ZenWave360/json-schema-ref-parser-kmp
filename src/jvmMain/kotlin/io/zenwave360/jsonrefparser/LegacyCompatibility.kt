@@ -112,6 +112,12 @@ class `$RefParserOptions`(
     var onCircular: OnCircular = OnCircular.RESOLVE,
     var onMissing: OnMissing = OnMissing.FAIL,
 ) {
+    var refSiblingPrecedence: RefSiblingPrecedence = RefSiblingPrecedence.TARGET_WINS
+
+    constructor(onCircular: OnCircular, onMissing: OnMissing, refSiblingPrecedence: RefSiblingPrecedence) : this(onCircular, onMissing) {
+        this.refSiblingPrecedence = refSiblingPrecedence
+    }
+
     enum class OnCircular {
         RESOLVE,
         SKIP,
@@ -121,6 +127,11 @@ class `$RefParserOptions`(
     enum class OnMissing {
         FAIL,
         SKIP,
+    }
+
+    enum class RefSiblingPrecedence {
+        TARGET_WINS,
+        SIBLINGS_WIN,
     }
 
     fun withOnCircular(onCircular: OnCircular): `$RefParserOptions` {
@@ -133,6 +144,11 @@ class `$RefParserOptions`(
         return this
     }
 
+    fun withRefSiblingPrecedence(refSiblingPrecedence: RefSiblingPrecedence): `$RefParserOptions` {
+        this.refSiblingPrecedence = refSiblingPrecedence
+        return this
+    }
+
     internal fun toCore(): RefParserOptions = RefParserOptions(
         onCircular = when (onCircular) {
             OnCircular.RESOLVE -> io.zenwave360.jsonrefparser.model.OnCircular.RESOLVE
@@ -142,6 +158,10 @@ class `$RefParserOptions`(
         onMissing = when (onMissing) {
             OnMissing.FAIL -> io.zenwave360.jsonrefparser.model.OnMissing.FAIL
             OnMissing.SKIP -> io.zenwave360.jsonrefparser.model.OnMissing.SKIP
+        },
+        refSiblingPrecedence = when (refSiblingPrecedence) {
+            RefSiblingPrecedence.TARGET_WINS -> io.zenwave360.jsonrefparser.model.RefSiblingPrecedence.TARGET_WINS
+            RefSiblingPrecedence.SIBLINGS_WIN -> io.zenwave360.jsonrefparser.model.RefSiblingPrecedence.SIBLINGS_WIN
         },
     )
 }

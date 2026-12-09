@@ -39,6 +39,14 @@ object RefParserPlatform {
 
     fun capabilities(): Set<String> = currentPlatformCapabilities()
 
+    /**
+     * The current working directory (JVM `user.dir`, Node `process.cwd()`) as a `file:///.../` URI
+     * with a trailing slash, for use as a `baseUri` so relative `$ref`s resolve against the cwd,
+     * as @apidevtools/json-schema-ref-parser does. Throws [CapabilityUnavailableException]
+     * where there is no filesystem (browsers). The default base URI stays `memory://anonymous`.
+     */
+    fun workingDirectoryUri(): String = currentWorkingDirectoryUri()
+
     /** `false` for unknown capability ids. */
     fun isAvailable(capability: String): Boolean = capability in capabilities()
 
@@ -61,3 +69,10 @@ object RefParserPlatform {
 internal expect fun currentPlatformName(): String
 
 internal expect fun currentPlatformCapabilities(): Set<String>
+
+internal expect fun currentWorkingDirectoryUri(): String
+
+internal fun directoryToFileUri(path: String): String {
+    val p = path.replace("\\", "/").trimEnd('/')
+    return "file://" + (if (p.startsWith("/")) p else "/$p") + "/"
+}

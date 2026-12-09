@@ -8,6 +8,7 @@ import io.zenwave360.jsonrefparser.model.MissingRefException
 import io.zenwave360.jsonrefparser.platform.CapabilityUnavailableException
 import io.zenwave360.jsonrefparser.platform.RefParserPlatform
 import io.zenwave360.jsonrefparser.model.OnCircular
+import io.zenwave360.jsonrefparser.model.RefSiblingPrecedence
 import io.zenwave360.jsonrefparser.model.OnMissing
 import io.zenwave360.jsonrefparser.model.OriginalAllOf
 import io.zenwave360.jsonrefparser.model.RefParserOptions
@@ -15,6 +16,7 @@ import io.zenwave360.jsonrefparser.model.ResolvedRef
 import io.zenwave360.jsonrefparser.model.SourceLocation
 import io.zenwave360.jsonrefparser.parser.RawDocument
 import io.zenwave360.jsonrefparser.parser.parseText
+import kotlin.coroutines.cancellation.CancellationException
 
 // ---------------------------------------------------------------------------
 // Resolving context (mutable state for a single dereference run)
@@ -104,21 +106,24 @@ internal suspend fun resolveValue(
 
     try {
         return when {
-            value is Map<*, *> && value.containsKey("\$ref") ->
+            // Only a string `$ref` is a reference (as in @apidevtools); otherwise it is a plain key, e.g. a property named "$ref"
+            value is Map<*, *> && value["\$ref"] is String ->
                 resolveRef(value as Map<String, Any?>, fileUri, pointer, ctx)
 
             value is MutableMap<*, *> -> {
                 val map = value as MutableMap<String, Any?>
+                // Register before descending so cycles reach this same (eventually complete) instance
+                ctx.resolvedObjects[nodeKey] = map
                 for ((k, v) in map.entries.toList()) {
                     val resolved = resolveValue(v, fileUri, "$pointer/${escapeToken(k)}", ctx)
                     if (resolved !== v) map[k] = resolved
                 }
-                ctx.resolvedObjects[nodeKey] = map
                 map
             }
 
             value is MutableList<*> -> {
                 val list = value as MutableList<Any?>
+                ctx.resolvedObjects[nodeKey] = list
                 for (i in list.indices) {
                     val resolved = resolveValue(list[i], fileUri, "$pointer/$i", ctx)
                     if (resolved !== list[i]) list[i] = resolved
@@ -159,7 +164,7 @@ private suspend fun resolveRef(
             OnCircular.SKIP -> refMap
             OnCircular.RESOLVE -> {
                 val cached = ctx.resolvedObjects[targetKey]
-                if (cached != null) mergeSiblings(refMap, cached) else refMap
+                if (cached != null) mergeSiblings(refMap, cached, ctx.options.refSiblingPrecedence) else refMap
             }
         }
     }
@@ -192,7 +197,7 @@ private suspend fun resolveRef(
     // Check same-instance cache
     if (targetKey in ctx.resolvedObjects) {
         val cached = ctx.resolvedObjects[targetKey]
-        val replaced = mergeSiblings(refMap, cached)
+        val replaced = mergeSiblings(refMap, cached, ctx.options.refSiblingPrecedence)
         ctx.resolvedRefEntries.add(
             ResolvedRef(
                 refString = refString,
@@ -224,7 +229,7 @@ private suspend fun resolveRef(
     ctx.resolvedObjects[targetKey] = fullyResolved
 
     // Record the resolved ref for ParsedDocument.resolvedRefs
-    val replaced = mergeSiblings(refMap, fullyResolved)
+    val replaced = mergeSiblings(refMap, fullyResolved, ctx.options.refSiblingPrecedence)
     ctx.resolvedRefEntries.add(
         ResolvedRef(
             refString = refString,
@@ -241,16 +246,27 @@ private suspend fun resolveRef(
 
 /**
  * When a $ref map has sibling keys, merge them with the resolved object.
- * Resolved wins on key conflict.  If there are no siblings, return [resolved] as-is
+ * Key order is always siblings first, then target keys not already present.
+ * On key conflict, [precedence] decides the value: [RefSiblingPrecedence.TARGET_WINS] keeps the
+ * target's value, [RefSiblingPrecedence.SIBLINGS_WIN] keeps the sibling's.
+ * If [resolved] is not a map (scalar, list, null), siblings are ignored and [resolved] is returned
+ * (as @apidevtools/json-schema-ref-parser does).
+ * If there are no siblings, return [resolved] as-is
  * (same object reference, which is what the same-instance guarantee relies on).
  */
 @Suppress("UNCHECKED_CAST")
-private fun mergeSiblings(refMap: Map<String, Any?>, resolved: Any?): Any? {
+private fun mergeSiblings(
+    refMap: Map<String, Any?>,
+    resolved: Any?,
+    precedence: RefSiblingPrecedence,
+): Any? {
     val siblings = refMap.filterKeys { it != "\$ref" }
-    if (siblings.isEmpty()) return resolved
+    if (siblings.isEmpty() || resolved !is Map<*, *>) return resolved
     val merged = linkedMapOf<String, Any?>()
     merged.putAll(siblings)
-    if (resolved is Map<*, *>) merged.putAll(resolved as Map<String, Any?>)
+    for ((k, v) in resolved as Map<String, Any?>) {
+        if (precedence == RefSiblingPrecedence.TARGET_WINS || !merged.containsKey(k)) merged[k] = v
+    }
     return merged
 }
 
@@ -385,9 +401,14 @@ private suspend fun loadFile(uri: String, ctx: ResolvingContext): String? {
     }
     return try {
         loader.load(uri)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Error) {
+        throw e
     } catch (e: CapabilityUnavailableException) {
         if (ctx.options.onMissing == OnMissing.SKIP) null else throw e
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
+        // Throwable, not Exception: on JS a loader may reject with a plain JS Error (not a Kotlin Exception)
         if (ctx.options.onMissing == OnMissing.SKIP) null
         else throw MissingRefException("Failed to load: $uri", e)
     }
