@@ -24,6 +24,11 @@ The fixes below are real bugs, but each one can change what an existing client o
 - **Now:** if the target is not a map, the siblings are ignored and the target value is returned, as `@apidevtools/json-schema-ref-parser` does.
 - **Client impact:** callers relying on the siblings-only map now get the target value.
 
+### Maps with a non-string `$ref` key — `c585dae`
+- **Before:** any map with a `$ref` key was treated as a reference. When the value was not a string, the resolver left the map in place as a "malformed ref" and did not descend into it. This includes a schema property named `$ref`, e.g. `properties: { $ref: { $ref: "#/definitions/x" } }`. `$ref`s nested inside it stayed unresolved.
+- **Now:** only a string `$ref` is a reference, as in `@apidevtools/json-schema-ref-parser`. Other maps are walked like any object.
+- **Client impact:** nested `$ref`s under such keys are now resolved.
+
 ### Authentication reaches the HTTP loaders — `7622cf5`
 - **Before:** `RefParser(…, auth = …)` and `withAuthentication(…)` stored the credentials, but the default HTTP loaders were built without them. No header or query parameter was ever sent for remote `$ref`s.
 - **Now:** default loaders are created with the parser's auth (`defaultLoaders(auth)`). `withAuthentication` also propagates to loaders implementing the new `AuthenticatedLoader` interface (`HttpLoader`, `FetchLoader`). URL matching is unchanged.
