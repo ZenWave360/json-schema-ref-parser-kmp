@@ -146,6 +146,19 @@ schema:
             assert.equal(doc.schema.a.$ref, '#/definitions/Nope');
         });
 
+        it('onMissing skip also skips an unreachable http $ref', async () => {
+            const server = http.createServer();
+            await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+            const port = server.address().port;
+            await new Promise(resolve => server.close(resolve));
+            const text = `a:
+  $ref: "http://127.0.0.1:${port}/gone.yml"
+`;
+            const doc = await dereferenceSchemaText(text, 'memory://m.yml', false, { onMissing: 'skip' });
+            assert.equal(doc.schema.a.$ref, `http://127.0.0.1:${port}/gone.yml`);
+            await assert.rejects(dereferenceSchemaText(text), /Failed to load/);
+        });
+
         it('baseUri and mergeAllOf options', async () => {
             const doc = await dereferenceSchemaValue({ allOf: [{ properties: { a: { type: 'string' } } }] }, 'memory://x', false, { mergeAllOf: true });
             assert.equal(doc.schema.properties.a.type, 'string');

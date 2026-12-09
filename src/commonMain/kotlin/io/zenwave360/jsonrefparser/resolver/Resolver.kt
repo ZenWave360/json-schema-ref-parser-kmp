@@ -16,6 +16,7 @@ import io.zenwave360.jsonrefparser.model.ResolvedRef
 import io.zenwave360.jsonrefparser.model.SourceLocation
 import io.zenwave360.jsonrefparser.parser.RawDocument
 import io.zenwave360.jsonrefparser.parser.parseText
+import kotlin.coroutines.cancellation.CancellationException
 
 // ---------------------------------------------------------------------------
 // Resolving context (mutable state for a single dereference run)
@@ -399,9 +400,14 @@ private suspend fun loadFile(uri: String, ctx: ResolvingContext): String? {
     }
     return try {
         loader.load(uri)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Error) {
+        throw e
     } catch (e: CapabilityUnavailableException) {
         if (ctx.options.onMissing == OnMissing.SKIP) null else throw e
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
+        // Throwable, not Exception: on JS a loader may reject with a plain JS Error (not a Kotlin Exception)
         if (ctx.options.onMissing == OnMissing.SKIP) null
         else throw MissingRefException("Failed to load: $uri", e)
     }
