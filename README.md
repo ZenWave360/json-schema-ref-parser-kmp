@@ -256,14 +256,14 @@ Credentials set through the constructor or `withAuthentication(...)` reach the H
 
 ### HTTP errors
 
-HTTP loaders throw `HttpStatusException(status, statusText, url)` for status >= 400 (on the JVM a 404 is a `FileNotFoundException` whose `cause` is the `HttpStatusException`). For a failed `$ref` it is the `cause` of `MissingRefException`.
+HTTP loaders throw `HttpStatusException(status, statusText, url)` for status >= 400 (on the JVM a 404 is a `FileNotFoundException` whose `cause` is the `HttpStatusException`, as before). For a failed `$ref` it is the `cause` of `MissingRefException`. Network failures (connection refused, DNS) follow `onMissing` on JVM and JS alike.
 
 ### HTTP proxy
 
 | Platform | Support |
 |----------|---------|
-| JVM | `HttpLoader(proxy = HttpProxy(host, port, username, password, noProxy))`; `HttpProxy.fromEnvironment(uri)` reads `HTTPS_PROXY`/`HTTP_PROXY`/`ALL_PROXY`/`NO_PROXY`; `HttpLoader(proxyFromEnvironment = true)` applies it per URL. Without these the JDK defaults apply (`-Dhttps.proxyHost` etc., not env vars). HTTPS tunnels with Basic proxy credentials need `-Djdk.http.auth.tunneling.disabledSchemes=""`. |
-| Node.js | `new FetchLoader(auth, dispatcher)` passes an `undici` dispatcher (e.g. `ProxyAgent`) as `fetch`'s `init.dispatcher`. Node 24+ also honors `HTTP(S)_PROXY`/`NO_PROXY` with `NODE_USE_ENV_PROXY=1`. No dependency on undici is added. |
+| JVM | `HttpLoader(auth).withProxy(HttpProxy(host, port, username, password, noProxy))`; `HttpProxy.fromEnvironment(uri)` reads `HTTPS_PROXY`/`HTTP_PROXY`/`ALL_PROXY`/`NO_PROXY`; `HttpLoader(auth).withProxyFromEnvironment()` applies it per URL. Without these the JDK defaults apply (`-Dhttps.proxyHost` etc., not env vars). HTTPS tunnels with Basic proxy credentials need `-Djdk.http.auth.tunneling.disabledSchemes=""`. |
+| Node.js | `FetchLoader(auth).withDispatcher(dispatcher)` (JS facade: `options.dispatcher`) passes an `undici` dispatcher (e.g. `ProxyAgent`) as `fetch`'s `init.dispatcher`. Node 24+ also honors `HTTP(S)_PROXY`/`NO_PROXY` with `NODE_USE_ENV_PROXY=1`. No dependency on undici is added. |
 | Browser | Browser/network settings only. |
 
 ### Loader configuration
@@ -339,6 +339,15 @@ val yaml = """
 """.trimIndent()
 
 val doc = RefParser.fromText(yaml).dereference().getParsedDocument()
+```
+
+### Parsing text without `$ref` resolution
+
+`SchemaText.parse(text, uri?)` parses YAML/JSON synchronously into the map contract (`Map` with key order preserved, `List`, String, Long, Double, Boolean, null), on every platform, without resolving `$ref`. `SchemaText.parseDocument(text, uri?)` also returns source locations. Invalid text throws `SchemaParseException` (`uri`, 0-based `line`/`column` when known). Both are `@JvmStatic` for Java.
+
+```kotlin
+val root = SchemaText.parse("a: 1
+b: [x, y]") // {a=1, b=[x, y]}
 ```
 
 ### Java on the JVM

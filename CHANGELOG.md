@@ -6,18 +6,29 @@ Use this file as an index for finding the changes included in each published ver
 
 ## Unreleased
 
-- Added `refSiblingPrecedence` option (`TARGET_WINS` default, `SIBLINGS_WIN` like `@apidevtools/json-schema-ref-parser`) for `$ref` siblings on key conflict.
-- Fixed circular `$ref`s left unresolved under `OnCircular.RESOLVE` depending on walk order: targets are registered before descent, so cycles point to the same (eventually complete) instance.
+No breaking changes: the 0.9.24 public API (JVM binary API, Kotlin/JS API and the npm facade) is kept; everything below is a fix or an addition.
 
-- `$ref` to a non-map target (scalar, list) with siblings now returns the target value; siblings are ignored (as `@apidevtools/json-schema-ref-parser`).
+### Fixes
 
-- Added `RefParser.fromValue`, `JavaRefParser.fromValue` and JS `dereferenceSchemaValue` to dereference already-parsed Map/List values (deep-copied, input not mutated) with an optional base URI.
+- Circular `$ref`s were left unresolved (as `{"$ref": ...}` maps) under `OnCircular.RESOLVE` depending on walk order. Targets are now registered before descent, so cycles point to the same (eventually complete) instance. Note: documents that were left with such leftover `$ref` maps now come back as cyclic object graphs; code that walks them must handle cycles (`ParsedDocument.hasCircularRefs`).
+- A `$ref` to a non-map target (string, number, list, null) with sibling keys returned a map of the siblings only and lost the target value. It now returns the target value and ignores the siblings (as `@apidevtools/json-schema-ref-parser`).
+- `RefParser.withAuthentication(...)` and the constructor `auth` did not reach the default HTTP loaders, so no credentials were sent. They now do (new `AuthenticatedLoader`, implemented by `HttpLoader`/`FetchLoader`); this also covers `JavaRefParser` and `$RefParser.withAuthentication`.
+- JS: a network failure in `FetchLoader` (e.g. `TypeError: fetch failed`) escaped `onMissing`: `OnMissing.SKIP` did not skip and `FAIL` did not throw `MissingRefException`. Fixed, as on the JVM.
+- JS facade: exporting a circular document overflowed the stack. Circular documents are now returned as cyclic JS objects (shared instances), as `@apidevtools/json-schema-ref-parser` does.
 
-- Added `RefParserPlatform.workingDirectoryUri()` (JS `workingDirectoryUri()`) to default the base URI to the cwd. Default base URI remains `memory://anonymous`.
-- Fixed `RefParser.withAuthentication` and constructor `auth` not reaching the HTTP loaders (new `AuthenticatedLoader`; `HttpLoader`/`FetchLoader` implement it).
-- Added `HttpLoader` proxy support (`HttpProxy`, explicit or from `HTTP(S)_PROXY`/`NO_PROXY`, with credentials) and `FetchLoader(auth, dispatcher)` for a Node undici dispatcher.
-- Added typed `HttpStatusException(status, statusText, url)` for HTTP errors on JVM and JS (JVM 404 stays a `FileNotFoundException` with it as cause).
-- JS facade: `options` argument on `dereferenceSchema`/`dereferenceSchemaText`/`dereferenceSchemaValue` exposing `onCircular`, `onMissing`, `refSiblingPrecedence`, `mergeAllOf`, `baseUri`, `auth`, `dispatcher`. Fixed stack overflow when exporting circular documents to JS.
+### Added
+
+- `RefParserOptions.refSiblingPrecedence` (`RefSiblingPrecedence.TARGET_WINS` default, unchanged behavior; `SIBLINGS_WIN` opt-in, like `@apidevtools/json-schema-ref-parser` and OpenAPI 3.1). Also `$RefParserOptions.withRefSiblingPrecedence` and JS `options.refSiblingPrecedence` (`"targetWins"`/`"siblingsWin"`).
+- `RefParser.fromValue`, `JavaRefParser.fromValue` and JS `dereferenceSchemaValue` to dereference already-parsed Map/List values (deep-copied, input not mutated) with an optional base URI.
+- `SchemaText.parse(text, uri?)` / `SchemaText.parseDocument(text, uri?)`: public synchronous YAML/JSON parsing into the map contract (key order preserved, no `$ref` resolution), `@JvmStatic`; invalid text throws the new `SchemaParseException(message, uri, line, column)` (0-based position). `RefParser` error types are unchanged.
+- `RefParserPlatform.workingDirectoryUri()` (JS `workingDirectoryUri()`) to use the cwd as base URI. Default base URI remains `memory://anonymous`.
+- `HttpStatusException(status, statusText, url)` for HTTP status >= 400 on JVM and JS. It extends `RuntimeException` with the same message as before (`HTTP <status> loading: <url>`); on the JVM a 404 is still a `java.io.FileNotFoundException`, now with the `HttpStatusException` as `cause`.
+- JVM `HttpLoader.withProxy(HttpProxy)` / `withProxyFromEnvironment()` (`HttpProxy`: explicit or from `HTTP(S)_PROXY`/`ALL_PROXY`/`NO_PROXY`, with credentials); JS `FetchLoader.withDispatcher(dispatcher)` for an undici dispatcher (e.g. `ProxyAgent`).
+- JS facade: optional trailing `options` argument on `dereferenceSchema`/`dereferenceSchemaText`/`dereferenceSchemaValue`: `onCircular`, `onMissing`, `refSiblingPrecedence`, `mergeAllOf`, `baseUri`, `auth`, `dispatcher`. Positional arguments are unchanged.
+
+### Deprecations
+
+- None.
 
 ## Releases
 
