@@ -111,8 +111,13 @@ class `$Ref`(
 class `$RefParserOptions`(
     var onCircular: OnCircular = OnCircular.RESOLVE,
     var onMissing: OnMissing = OnMissing.FAIL,
-    var refSiblingPrecedence: RefSiblingPrecedence = RefSiblingPrecedence.TARGET_WINS,
 ) {
+    var refSiblingPrecedence: RefSiblingPrecedence = RefSiblingPrecedence.TARGET_WINS
+
+    constructor(onCircular: OnCircular, onMissing: OnMissing, refSiblingPrecedence: RefSiblingPrecedence) : this(onCircular, onMissing) {
+        this.refSiblingPrecedence = refSiblingPrecedence
+    }
+
     enum class OnCircular {
         RESOLVE,
         SKIP,

@@ -78,7 +78,7 @@ class HttpAuthProxyTest {
             uri = ex.requestURI.toString(); proxyAuth = ex.requestHeaders.getFirst("Proxy-Authorization")
             respond(ex, 200, "b: 2")
         }) { port ->
-            val loader = HttpLoader(proxy = HttpProxy("127.0.0.1", port, "u", "p"))
+            val loader = HttpLoader().withProxy(HttpProxy("127.0.0.1", port, "u", "p"))
             assertEquals("b: 2", loader.load("http://example.invalid/x.yml"))
         }
         assertEquals("http://example.invalid/x.yml", uri)
@@ -92,7 +92,7 @@ class HttpAuthProxyTest {
             val env = mapOf("HTTP_PROXY" to "http://127.0.0.1:$port")
             val proxy = HttpProxy.fromEnvironment("http://example.invalid/x.yml", env)
             assertNotNull(proxy)
-            assertEquals("b: 2", HttpLoader(proxy = proxy).load("http://example.invalid/x.yml"))
+            assertEquals("b: 2", HttpLoader().withProxy(proxy).load("http://example.invalid/x.yml"))
         }
         assertEquals(1, hits)
     }
@@ -129,7 +129,7 @@ class HttpAuthProxyTest {
     fun noProxyHostGoesDirect() {
         var direct = false
         withServer({ ex -> direct = true; respond(ex, 200, "c: 3") }) { port ->
-            val loader = HttpLoader(proxy = HttpProxy("127.0.0.1", 1, noProxy = listOf("127.0.0.1")))
+            val loader = HttpLoader().withProxy(HttpProxy("127.0.0.1", 1, noProxy = listOf("127.0.0.1")))
             assertEquals("c: 3", loader.load("http://127.0.0.1:$port/x.yml"))
         }
         assertTrue(direct)

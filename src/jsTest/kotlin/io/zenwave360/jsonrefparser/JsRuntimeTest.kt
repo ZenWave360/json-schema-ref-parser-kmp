@@ -168,7 +168,7 @@ class JsFetchLoaderTest {
         val dispatcher: dynamic = js("({ marker: 'proxy-agent' })")
         withFetchStub(200, "OK") { captured ->
             val parser = RefParser("http://example.com/root.yml")
-                .withLoaders(FetchLoader(dispatcher = dispatcher))
+                .withLoaders(FetchLoader().withDispatcher(dispatcher))
                 .withAuthentication(io.zenwave360.jsonrefparser.model.AuthenticationValue("Authorization", "Bearer t"))
             parser.dereference()
             assertEquals("Bearer t", captured.init.headers["Authorization"])

@@ -13,7 +13,7 @@ class HttpStatusException(
     val status: Int,
     val statusText: String,
     val url: String,
-) : RuntimeException("HTTP $status${if (statusText.isEmpty()) "" else " $statusText"} loading: $url")
+) : RuntimeException("HTTP $status loading: $url")
 
 /**
  * A [DocumentLoader] that sends [AuthenticationValue]s. [io.zenwave360.jsonrefparser.RefParser.withAuthentication]

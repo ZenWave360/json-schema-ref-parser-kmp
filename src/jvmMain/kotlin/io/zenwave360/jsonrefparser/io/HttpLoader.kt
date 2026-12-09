@@ -16,11 +16,24 @@ import java.net.URLEncoder
  * Loads schema documents over HTTP/HTTPS.
  * Supports [AuthenticationValue] header injection with URL matching.
  */
-class HttpLoader @JvmOverloads constructor(
-    private val auth: List<AuthenticationValue> = emptyList(),
-    private val proxy: HttpProxy? = null,
-    private val proxyFromEnvironment: Boolean = false,
+class HttpLoader private constructor(
+    private val auth: List<AuthenticationValue>,
+    private val proxy: HttpProxy?,
+    private val proxyFromEnvironment: Boolean,
 ) : AuthenticatedLoader {
+
+    @JvmOverloads
+    constructor(auth: List<AuthenticationValue> = emptyList()) : this(auth, null, false)
+
+    /** A copy that routes requests through [proxy] (unless excluded by its `noProxy`); `null` = direct/JDK defaults. */
+    fun withProxy(proxy: HttpProxy?): HttpLoader = HttpLoader(auth, proxy, proxyFromEnvironment)
+
+    /**
+     * A copy that, when no explicit [withProxy] is set, reads the proxy per URL from `HTTPS_PROXY`/`HTTP_PROXY`/
+     * `ALL_PROXY`/`NO_PROXY` ([HttpProxy.fromEnvironment]).
+     */
+    @JvmOverloads
+    fun withProxyFromEnvironment(enabled: Boolean = true): HttpLoader = HttpLoader(auth, proxy, enabled)
 
     override fun withAuthentication(extra: List<AuthenticationValue>): HttpLoader =
         HttpLoader(auth + extra, proxy, proxyFromEnvironment)

@@ -153,7 +153,7 @@ private fun configure(parser: RefParser, options: dynamic): RefParser {
     }
     if (authList.isNotEmpty()) result = result.withAuthentication(*authList.toTypedArray())
     if (hasOption(options, "dispatcher")) {
-        result = result.withDefaultLoaders(FetchLoader(authList, options["dispatcher"]))
+        result = result.withDefaultLoaders(FetchLoader(authList).withDispatcher(options["dispatcher"]))
     }
     return result
 }
