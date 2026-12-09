@@ -24,11 +24,11 @@ No breaking changes: the 0.9.24 public API (JVM binary API, Kotlin/JS API and th
 - `RefParserPlatform.workingDirectoryUri()` (JS `workingDirectoryUri()`) to use the cwd as base URI. Default base URI remains `memory://anonymous`.
 - `HttpStatusException(status, statusText, url)` for HTTP status >= 400 on JVM and JS. It extends `RuntimeException` with the same message as before (`HTTP <status> loading: <url>`); on the JVM a 404 is still a `java.io.FileNotFoundException`, now with the `HttpStatusException` as `cause`.
 - JVM `HttpLoader.withProxy(HttpProxy)` / `withProxyFromEnvironment()` (`HttpProxy`: explicit or from `HTTP(S)_PROXY`/`ALL_PROXY`/`NO_PROXY`, with credentials); JS `FetchLoader.withDispatcher(dispatcher)` for an undici dispatcher (e.g. `ProxyAgent`).
-- JS facade: optional trailing `options` argument on `dereferenceSchema`/`dereferenceSchemaText`/`dereferenceSchemaValue`: `onCircular`, `onMissing`, `refSiblingPrecedence`, `mergeAllOf`, `baseUri`, `auth`, `dispatcher`. Positional arguments are unchanged.
+- JS facade: optional trailing `options` argument on `dereferenceSchema`/`dereferenceSchemaText`/`dereferenceSchemaValue`: `onCircular`, `onMissing`, `refSiblingPrecedence`, `mergeAllOf`, `baseUri`, `auth`, `dispatcher`. Positional arguments are unchanged. From Kotlin/JS the options variants are `dereferenceSchemaWithOptions`/`dereferenceSchemaTextWithOptions` (exported to JS under the original names), so the 0.9.24 Kotlin signatures stay binary compatible.
 
 ### Deprecations
 
-- None.
+- None. The `$RefParser`/`$Refs` compatibility API is kept as is (not deprecated, so builds with warnings-as-errors keep compiling).
 
 ## Releases
 
