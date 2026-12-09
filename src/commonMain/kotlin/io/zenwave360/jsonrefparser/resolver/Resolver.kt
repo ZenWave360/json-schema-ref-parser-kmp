@@ -106,7 +106,8 @@ internal suspend fun resolveValue(
 
     try {
         return when {
-            value is Map<*, *> && value.containsKey("\$ref") ->
+            // Only a string `$ref` is a reference (as in @apidevtools); otherwise it is a plain key, e.g. a property named "$ref"
+            value is Map<*, *> && value["\$ref"] is String ->
                 resolveRef(value as Map<String, Any?>, fileUri, pointer, ctx)
 
             value is MutableMap<*, *> -> {
