@@ -16,6 +16,9 @@ repositories {
     mavenCentral()
 }
 
+// Kotlin/Native targets are opt-in (-Pnative=true): built from source by consumers (includeBuild), not published.
+val nativeEnabled = providers.gradleProperty("native").map { it.toBoolean() }.getOrElse(false)
+
 kotlin {
     jvm {
         compilerOptions {
@@ -60,6 +63,13 @@ kotlin {
         }
     }
 
+    if (nativeEnabled) {
+        mingwX64()
+        linuxX64()
+        linuxArm64()
+        macosArm64() // klib builds anywhere; link/tests need a macOS host
+    }
+
     sourceSets {
         val commonMain by getting {
             dependencies {
@@ -81,6 +91,16 @@ kotlin {
         val jvmTest by getting
         val jsMain by getting
         val jsTest by getting
+        if (nativeEnabled) {
+            // nativeMain/nativeTest come from the default hierarchy template.
+            nativeMain.dependencies {
+                implementation(libs.kotlinx.io.core)
+                implementation(libs.ktor.client.core)
+            }
+            mingwMain.dependencies { implementation(libs.ktor.client.winhttp) }
+            linuxMain.dependencies { implementation(libs.ktor.client.curl) }
+            macosMain.dependencies { implementation(libs.ktor.client.curl) }
+        }
     }
 }
 
