@@ -1,12 +1,13 @@
 package io.zenwave360.jsonrefparser
 
 import io.zenwave360.jsonrefparser.io.DocumentLoader
-import io.zenwave360.jsonrefparser.io.defaultLoaders
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTime
 
 class MergeAllOfTest {
 
@@ -57,8 +58,9 @@ class MergeAllOfTest {
         assertTrue(doc.schema.containsKey("properties"), "merged properties should be at root")
     }
 
+    /** https://github.com/ZenWave360/zenwave-sdk/issues/186 */
     @Test
-    fun mergesNestedAllOfFromExternalReferences() = runTest {
+    fun mergeAllOfMergesAllOfNestedInsideAllOfEntriesAcrossFiles() = runTest {
         val documents = mapOf(
             "file:///schemas/wrapper.yml" to """
                 type: object
@@ -66,7 +68,7 @@ class MergeAllOfTest {
                   service:
                     description: Service description
                     allOf:
-                      - ${'$'}ref: service.yml
+                      - ${'$'}ref: ./service.yml
             """.trimIndent(),
             "file:///schemas/service.yml" to """
                 type: object
@@ -74,12 +76,21 @@ class MergeAllOfTest {
                   amount:
                     description: Amount description
                     allOf:
-                      - ${'$'}ref: number.yml
-                  code:
+                      - ${'$'}ref: ./types.yml#/Amount
+                  rate:
+                    description: Rate description
                     allOf:
-                      - type: string
+                      - ${'$'}ref: ./types.yml#/Rate
+                  codes:
+                    type: array
+                    items:
+                      allOf:
+                        - type: string
             """.trimIndent(),
-            "file:///schemas/number.yml" to "type: number\nminimum: 0",
+            "file:///schemas/types.yml" to """
+                Amount: {type: number, minimum: 0}
+                Rate: {type: object, properties: {value: {type: number}}}
+            """.trimIndent(),
         )
         val loader = object : DocumentLoader {
             override fun canLoad(uri: String) = uri in documents
@@ -91,26 +102,45 @@ class MergeAllOfTest {
               wrapper:
                 description: Wrapper description
                 allOf:
-                  - ${'$'}ref: wrapper.yml
+                  - ${'$'}ref: ./schemas/wrapper.yml
         """.trimIndent()
-        val doc = RefParser.fromText(yaml, "file:///schemas/root.yml", loaders = listOf(loader) + defaultLoaders(emptyList()))
+
+        val doc = RefParser.fromText(yaml, "file:///root.yml", loaders = listOf(loader))
             .dereference().mergeAllOf().getParsedDocument()
 
-        fun property(schema: Map<*, *>, name: String) = (schema["properties"] as Map<*, *>)[name] as Map<*, *>
-        val wrapper = property(doc.schema, "wrapper")
-        val service = property(wrapper, "service")
-        val amount = property(service, "amount")
-        val code = property(service, "code")
-        assertEquals("object", wrapper["type"])
-        assertEquals("object", service["type"])
-        assertEquals("number", amount["type"])
-        assertEquals("Amount description", amount["description"])
-        assertEquals(0L, amount["minimum"])
-        assertEquals("string", code["type"])
-        assertFalse(wrapper.containsKey("allOf"))
-        assertFalse(service.containsKey("allOf"))
-        assertFalse(amount.containsKey("allOf"))
-        assertFalse(code.containsKey("allOf"))
+        val service = mapOf(
+            "description" to "Service description",
+            "type" to "object",
+            "properties" to mapOf(
+                "amount" to mapOf("description" to "Amount description", "type" to "number", "minimum" to 0L),
+                "rate" to mapOf(
+                    "description" to "Rate description",
+                    "type" to "object",
+                    "properties" to mapOf("value" to mapOf("type" to "number")),
+                ),
+                "codes" to mapOf("type" to "array", "items" to mapOf("type" to "string")),
+            ),
+        )
+        val wrapper = mapOf(
+            "description" to "Wrapper description",
+            "type" to "object",
+            "properties" to mapOf("service" to service),
+        )
+        assertEquals<Any?>(mapOf("type" to "object", "properties" to mapOf("wrapper" to wrapper)), doc.schema)
+    }
+
+    @Test
+    fun mergeAllOfVisitsSharedSchemasOnce() = runTest {
+        // Five schemas that reference each other through allOf: visiting them once per path takes over a minute
+        val yaml = (0..4).joinToString("\n") { i ->
+            val properties = (0..4).filter { it != i }.joinToString { "p$it: {allOf: [{${'$'}ref: '#/S$it'}]}" }
+            "S$i: {type: object, properties: {$properties}}"
+        }
+        val parser = RefParser.fromText(yaml).dereference()
+
+        val elapsed = measureTime { parser.mergeAllOf() }
+
+        assertTrue(elapsed < 5.seconds, "mergeAllOf took $elapsed")
     }
 
     @Test

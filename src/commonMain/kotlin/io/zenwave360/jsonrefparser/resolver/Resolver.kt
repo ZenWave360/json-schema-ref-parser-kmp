@@ -274,12 +274,11 @@ private fun mergeSiblings(
 // allOf merging
 // ---------------------------------------------------------------------------
 
-/** Identity-based stack to prevent infinite recursion for circular object graphs. */
-internal class IdentityStack {
-    private val stack = mutableListOf<Any?>()
-    fun contains(obj: Any?): Boolean = stack.any { it === obj }
-    fun push(obj: Any?) { stack.add(obj) }
-    fun pop() { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
+/** Identity-based set of visited nodes, so shared and circular nodes are processed only once. */
+internal class VisitedNodes {
+    private val nodes = mutableListOf<Any?>()
+    fun contains(obj: Any?): Boolean = nodes.any { it === obj }
+    fun add(obj: Any?) { nodes.add(obj) }
 }
 
 /**
@@ -291,41 +290,37 @@ internal class IdentityStack {
 @Suppress("UNCHECKED_CAST")
 internal fun mergeAllOf(
     value: Any?,
-    identityStack: IdentityStack = IdentityStack(),
+    visited: VisitedNodes = VisitedNodes(),
     collector: MutableList<OriginalAllOf>? = null,
 ) {
     if (value == null) return
-    if (identityStack.contains(value)) return  // circular object graph – skip
-    identityStack.push(value)
-    try {
-        when (value) {
-            is MutableMap<*, *> -> {
-                val map = value as MutableMap<String, Any?>
-                // Process all descendants before merging, including schemas inside allOf.
-                for ((_, v) in map.entries.toList()) {
-                    mergeAllOf(v, identityStack, collector)
-                }
-                // Now merge allOf at this level
-                if (map.containsKey("allOf")) {
-                    val allOf = map["allOf"]
-                    if (allOf is List<*>) {
-                        val acc = AllOfAccumulator()
-                        collectAllOf(acc, map)
-                        val merged = acc.build()
-                        map.remove("allOf")
-                        map.putAll(merged)
-                        // Record original allOf for ParsedDocument.originalAllOfs
-                        collector?.add(OriginalAllOf(map, allOf.toList()))
-                    }
-                }
+    if (visited.contains(value)) return  // shared or circular node, already processed
+    visited.add(value)
+    when (value) {
+        is MutableMap<*, *> -> {
+            val map = value as MutableMap<String, Any?>
+            // Process all descendants before merging, including schemas inside allOf.
+            for ((_, v) in map.entries.toList()) {
+                mergeAllOf(v, visited, collector)
             }
-            is MutableList<*> -> {
-                val list = value as MutableList<Any?>
-                for (item in list) mergeAllOf(item, identityStack, collector)
+            // Now merge allOf at this level
+            if (map.containsKey("allOf")) {
+                val allOf = map["allOf"]
+                if (allOf is List<*>) {
+                    val acc = AllOfAccumulator()
+                    collectAllOf(acc, map)
+                    val merged = acc.build()
+                    map.remove("allOf")
+                    map.putAll(merged)
+                    // Record original allOf for ParsedDocument.originalAllOfs
+                    collector?.add(OriginalAllOf(map, allOf.toList()))
+                }
             }
         }
-    } finally {
-        identityStack.pop()
+        is MutableList<*> -> {
+            val list = value as MutableList<Any?>
+            for (item in list) mergeAllOf(item, visited, collector)
+        }
     }
 }
 
