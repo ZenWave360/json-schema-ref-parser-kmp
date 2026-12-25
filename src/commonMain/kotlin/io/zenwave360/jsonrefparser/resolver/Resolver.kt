@@ -16,6 +16,7 @@ import io.zenwave360.jsonrefparser.model.ResolvedRef
 import io.zenwave360.jsonrefparser.model.SourceLocation
 import io.zenwave360.jsonrefparser.parser.RawDocument
 import io.zenwave360.jsonrefparser.parser.parseText
+import io.zenwave360.jsonrefparser.platform.IdentitySet
 import kotlin.coroutines.cancellation.CancellationException
 
 // ---------------------------------------------------------------------------
@@ -274,13 +275,6 @@ private fun mergeSiblings(
 // allOf merging
 // ---------------------------------------------------------------------------
 
-/** Identity-based set of visited nodes, so shared and circular nodes are processed only once. */
-internal class VisitedNodes {
-    private val nodes = mutableListOf<Any?>()
-    fun contains(obj: Any?): Boolean = nodes.any { it === obj }
-    fun add(obj: Any?) { nodes.add(obj) }
-}
-
 /**
  * Walk [value] and merge every `allOf` array into its parent map, replicating
  * the JVM implementation (smart properties/required merge, recursive nesting).
@@ -290,12 +284,11 @@ internal class VisitedNodes {
 @Suppress("UNCHECKED_CAST")
 internal fun mergeAllOf(
     value: Any?,
-    visited: VisitedNodes = VisitedNodes(),
+    visited: IdentitySet = IdentitySet(),
     collector: MutableList<OriginalAllOf>? = null,
 ) {
-    if (value == null) return
-    if (visited.contains(value)) return  // shared or circular node, already processed
-    visited.add(value)
+    if (value !is MutableMap<*, *> && value !is MutableList<*>) return
+    if (!visited.add(value)) return  // shared or circular node, already processed
     when (value) {
         is MutableMap<*, *> -> {
             val map = value as MutableMap<String, Any?>

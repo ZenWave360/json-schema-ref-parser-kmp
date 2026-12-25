@@ -1,5 +1,6 @@
 package io.zenwave360.jsonrefparser.platform
 
+import kotlin.native.identityHashCode
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 
@@ -13,3 +14,15 @@ internal actual fun currentPlatformCapabilities(): Set<String> =
 
 internal actual fun currentWorkingDirectoryUri(): String =
     directoryToFileUri(SystemFileSystem.resolve(Path(".")).toString())
+
+internal actual class IdentitySet {
+    private val objects = mutableMapOf<Int, MutableList<Any>>()
+
+    @OptIn(kotlin.experimental.ExperimentalNativeApi::class)
+    actual fun add(obj: Any): Boolean {
+        val sameHash = objects.getOrPut(obj.identityHashCode()) { mutableListOf() }
+        if (sameHash.any { it === obj }) return false
+        sameHash.add(obj)
+        return true
+    }
+}

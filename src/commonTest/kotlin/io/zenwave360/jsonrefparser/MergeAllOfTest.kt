@@ -155,6 +155,24 @@ class MergeAllOfTest {
     }
 
     @Test
+    fun mergeAllOfMergesSchemasThatReferenceEachOther() = runTest {
+        val yaml = (0..2).joinToString("\n") { i ->
+            val properties = (0..2).filter { it != i }.joinToString { "p$it: {allOf: [{${'$'}ref: '#/S$it'}]}" }
+            "S$i: {type: object, properties: {$properties}}"
+        }
+
+        val schema = RefParser.fromText(yaml).dereference().mergeAllOf().getParsedDocument().schema
+
+        for (i in 0..2) for (j in 0..2) if (i != j) {
+            val target = schema.getValue("S$j") as Map<*, *>
+            val property = ((schema.getValue("S$i") as Map<*, *>)["properties"] as Map<*, *>)["p$j"] as Map<*, *>
+            assertFalse(property.containsKey("allOf"), "S$i.p$j should be merged")
+            assertEquals<Any?>("object", property["type"])
+            assertEquals<Any?>((target["properties"] as Map<*, *>).keys, (property["properties"] as Map<*, *>).keys)
+        }
+    }
+
+    @Test
     fun mergeAllOfConcatenatesRequiredArrays() = runTest {
         val yaml = """
             allOf:

@@ -76,3 +76,9 @@ internal fun directoryToFileUri(path: String): String {
     val p = path.replace("\\", "/").trimEnd('/')
     return "file://" + (if (p.startsWith("/")) p else "/$p") + "/"
 }
+
+/** A set of objects compared by identity (`===`), with constant-time [add]. */
+internal expect class IdentitySet() {
+    /** `false` when [obj] was already in the set. */
+    fun add(obj: Any): Boolean
+}

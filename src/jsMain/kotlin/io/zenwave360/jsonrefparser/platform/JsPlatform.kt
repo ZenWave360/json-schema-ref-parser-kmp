@@ -52,3 +52,13 @@ internal actual fun currentWorkingDirectoryUri(): String {
     if (!isNodeRuntime()) throw CapabilityUnavailableException(RefParserPlatform.FILESYSTEM, currentPlatformName())
     return directoryToFileUri(js("globalThis.process.cwd()") as String)
 }
+
+internal actual class IdentitySet {
+    // An ES Set compares objects by identity.
+    private val objects: dynamic = js("new Set()")
+    actual fun add(obj: Any): Boolean {
+        if (objects.has(obj) as Boolean) return false
+        objects.add(obj)
+        return true
+    }
+}
