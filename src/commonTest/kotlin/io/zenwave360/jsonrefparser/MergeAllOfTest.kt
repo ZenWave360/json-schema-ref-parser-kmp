@@ -1,13 +1,12 @@
 package io.zenwave360.jsonrefparser
 
 import io.zenwave360.jsonrefparser.io.DocumentLoader
+import io.zenwave360.jsonrefparser.resolver.mergeAllOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.measureTime
 
 class MergeAllOfTest {
 
@@ -130,17 +129,29 @@ class MergeAllOfTest {
     }
 
     @Test
-    fun mergeAllOfVisitsSharedSchemasOnce() = runTest {
-        // Five schemas that reference each other through allOf: visiting them once per path takes over a minute
-        val yaml = (0..4).joinToString("\n") { i ->
-            val properties = (0..4).filter { it != i }.joinToString { "p$it: {allOf: [{${'$'}ref: '#/S$it'}]}" }
-            "S$i: {type: object, properties: {$properties}}"
+    fun mergeAllOfVisitsSharedSchemasOnce() {
+        val backing = mutableMapOf<String, Any?>("type" to "string")
+        var visits = 0
+        val shared = object : MutableMap<String, Any?> by backing {
+            override val entries: MutableSet<MutableMap.MutableEntry<String, Any?>>
+                get() {
+                    visits++
+                    return backing.entries
+                }
         }
-        val parser = RefParser.fromText(yaml).dereference()
+        val target = mutableMapOf<String, Any?>(
+            "type" to "object",
+            "properties" to mutableMapOf("name" to shared),
+        )
+        val schema = mutableMapOf<String, Any?>(
+            "first" to mutableMapOf("allOf" to mutableListOf(target)),
+            "second" to mutableMapOf("allOf" to mutableListOf(target)),
+        )
 
-        val elapsed = measureTime { parser.mergeAllOf() }
+        mergeAllOf(schema)
 
-        assertTrue(elapsed < 5.seconds, "mergeAllOf took $elapsed")
+        assertEquals(1, visits, "shared schema should be traversed only once")
+        assertEquals("string", shared["type"])
     }
 
     @Test
