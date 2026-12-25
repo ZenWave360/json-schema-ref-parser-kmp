@@ -1,7 +1,10 @@
 package io.zenwave360.jsonrefparser
 
+import io.zenwave360.jsonrefparser.io.DocumentLoader
+import io.zenwave360.jsonrefparser.io.defaultLoaders
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -52,6 +55,62 @@ class MergeAllOfTest {
 
         assertFalse(doc.schema.containsKey("allOf"), "root allOf should be removed")
         assertTrue(doc.schema.containsKey("properties"), "merged properties should be at root")
+    }
+
+    @Test
+    fun mergesNestedAllOfFromExternalReferences() = runTest {
+        val documents = mapOf(
+            "file:///schemas/wrapper.yml" to """
+                type: object
+                properties:
+                  service:
+                    description: Service description
+                    allOf:
+                      - ${'$'}ref: service.yml
+            """.trimIndent(),
+            "file:///schemas/service.yml" to """
+                type: object
+                properties:
+                  amount:
+                    description: Amount description
+                    allOf:
+                      - ${'$'}ref: number.yml
+                  code:
+                    allOf:
+                      - type: string
+            """.trimIndent(),
+            "file:///schemas/number.yml" to "type: number\nminimum: 0",
+        )
+        val loader = object : DocumentLoader {
+            override fun canLoad(uri: String) = uri in documents
+            override suspend fun load(uri: String) = documents.getValue(uri)
+        }
+        val yaml = """
+            type: object
+            properties:
+              wrapper:
+                description: Wrapper description
+                allOf:
+                  - ${'$'}ref: wrapper.yml
+        """.trimIndent()
+        val doc = RefParser.fromText(yaml, "file:///schemas/root.yml", loaders = listOf(loader) + defaultLoaders(emptyList()))
+            .dereference().mergeAllOf().getParsedDocument()
+
+        fun property(schema: Map<*, *>, name: String) = (schema["properties"] as Map<*, *>)[name] as Map<*, *>
+        val wrapper = property(doc.schema, "wrapper")
+        val service = property(wrapper, "service")
+        val amount = property(service, "amount")
+        val code = property(service, "code")
+        assertEquals("object", wrapper["type"])
+        assertEquals("object", service["type"])
+        assertEquals("number", amount["type"])
+        assertEquals("Amount description", amount["description"])
+        assertEquals(0L, amount["minimum"])
+        assertEquals("string", code["type"])
+        assertFalse(wrapper.containsKey("allOf"))
+        assertFalse(service.containsKey("allOf"))
+        assertFalse(amount.containsKey("allOf"))
+        assertFalse(code.containsKey("allOf"))
     }
 
     @Test

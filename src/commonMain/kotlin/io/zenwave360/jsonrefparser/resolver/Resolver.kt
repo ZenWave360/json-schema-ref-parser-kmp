@@ -301,9 +301,9 @@ internal fun mergeAllOf(
         when (value) {
             is MutableMap<*, *> -> {
                 val map = value as MutableMap<String, Any?>
-                // Process children first (depth-first)
-                for ((k, v) in map.entries.toList()) {
-                    if (k != "allOf") mergeAllOf(v, identityStack, collector)
+                // Process all descendants before merging, including schemas inside allOf.
+                for ((_, v) in map.entries.toList()) {
+                    mergeAllOf(v, identityStack, collector)
                 }
                 // Now merge allOf at this level
                 if (map.containsKey("allOf")) {
